@@ -1,0 +1,5 @@
+# Applications that keep running after their last window is closed.
+# Add one bundle identifier per line; changes apply on the next click.
+# Find an identifier with: osascript -e 'id of app "Application Name"'
+
+com.grammarly.ProjectLlama  # Grammarly Desktop, including its helper windows

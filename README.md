@@ -1,0 +1,48 @@
+# QuitOnClose
+
+A small macOS background app that quits an application when you close its last window with the red button. It replaces RedQuits and adds an exclusion list that works. Grammarly Desktop is excluded by default.
+
+## Install
+
+```sh
+make install
+```
+
+This builds the app, copies it to `~/Applications`, starts it, and sets it to start at every login. It needs the Xcode Command Line Tools.
+
+macOS then asks for Accessibility permission. Turn on **QuitOnClose** in **System Settings → Privacy & Security → Accessibility**; there is no need to restart it.
+
+Turn RedQuits off as well, or it will carry on quitting excluded apps.
+
+## Exclude an app
+
+Add its bundle identifier to `~/Library/Application Support/QuitOnClose/exclusions.txt`, one per line. Changes apply on the next click. To find an identifier:
+
+```sh
+osascript -e 'id of app "Grammarly Desktop"'
+```
+
+Helper apps stored inside an excluded app are excluded too. Finder is always excluded.
+
+## Behaviour
+
+- Only the red button counts. Closing a window with ⌘W never quits the app.
+- The app quits only after the window has really closed, so cancelling a save prompt keeps it running.
+- If the window is still open after 60 seconds, the click is ignored.
+- Windows on another desktop or in full screen may not be counted, because macOS does not always report them.
+
+## Other commands
+
+| Command | Purpose |
+| --- | --- |
+| `make test` | Run the checks |
+| `make uninstall` | Stop and remove the app, keeping your exclusion list |
+| `make clean` | Delete the build output |
+
+To see what it has been doing:
+
+```sh
+log show --last 10m --predicate 'subsystem == "local.quit-on-close"'
+```
+
+The default build is signed locally, so macOS asks for Accessibility permission again after each rebuild. To avoid that, sign with your own certificate: `make install SIGNING_IDENTITY="Certificate Name"`.
