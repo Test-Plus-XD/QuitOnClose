@@ -42,7 +42,7 @@ Helper apps stored inside an excluded app are excluded too. Finder is always exc
 To see what it has been doing:
 
 ```sh
-log show --last 10m --predicate 'subsystem == "local.quit-on-close"'
+/usr/bin/log show --last 10m --predicate 'subsystem == "local.quit-on-close"'
 ```
 
 The default build is signed locally, so macOS asks for Accessibility permission again after each rebuild. To avoid that, sign with your own certificate: `make install SIGNING_IDENTITY="Certificate Name"`.
