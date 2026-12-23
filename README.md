@@ -32,3 +32,7 @@ make uninstall
 ```
 
 Everything stays on your Mac. The app never uses the network.
+
+## Licence
+
+[MIT](LICENSE)
