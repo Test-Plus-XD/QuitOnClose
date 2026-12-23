@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Test flow: each check records a failure instead of stopping, and the process exits with a
@@ -102,6 +103,19 @@ check(RestoreDecision.make(isAnyWindowFullScreen: true, isActive: true, sighting
 check(RestoreDecision.make(isAnyWindowFullScreen: false, isActive: true, sightings: 2) == .wait, "New window is given time to settle")
 check(RestoreDecision.make(isAnyWindowFullScreen: false, isActive: false, sightings: 9) == .wait, "Application in the background is not restored")
 check(RestoreDecision.make(isAnyWindowFullScreen: false, isActive: true, sightings: 3) == .restore, "Settled window in front is restored")
+
+// Describes a window in the form that macOS uses.
+func describeWindow(process: Int, layer: Int = 0, alpha: Double = 1) -> [String: Any] {
+    [
+        kCGWindowOwnerPID as String: process, kCGWindowLayer as String: layer, kCGWindowAlpha as String: alpha,
+    ]
+}
+
+check(DesktopWindows.isOrdinary(describeWindow(process: 5), ofProcess: 5), "Ordinary window is counted")
+check(!DesktopWindows.isOrdinary(describeWindow(process: 6), ofProcess: 5), "Window of another application is ignored")
+check(!DesktopWindows.isOrdinary(describeWindow(process: 5, layer: 25), ofProcess: 5), "Menu or overlay is ignored")
+check(!DesktopWindows.isOrdinary(describeWindow(process: 5, alpha: 0), ofProcess: 5), "Transparent window is ignored")
+check(DesktopWindows.desktops()?.contains { $0.isInView } == true, "This version of macOS provides the list of desktops")
 
 // Verify the shipped list against the real Grammarly bundles when they are installed.
 let shippedList = ExclusionList.load(from: [URL(filePath: "Resources/exclusions.txt")])

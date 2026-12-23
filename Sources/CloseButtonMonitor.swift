@@ -5,7 +5,8 @@ import os
 /// Click flow: a global mouse monitor finds the control under each left click. If it is an
 /// enabled red button of an application that is not excluded, the window is watched until
 /// it closes, and the application is then asked to quit if no standard windows remain.
-/// A window with several tabs never causes its application to quit.
+/// A window with several tabs never causes its application to quit, and neither does closing
+/// a window while the application has others on another desktop or in full screen.
 /// Nothing runs between clicks, so the idle cost is close to zero.
 
 // Watches for red button presses and quits applications whose last window has closed.
@@ -67,24 +68,37 @@ final class CloseButtonMonitor {
             logger.notice("\(name, privacy: .public) had several tabs open and was left running")
             return
         }
-        scheduleCheck(of: window, in: application, name: name, deadline: Date() + Self.maximumWait)
+        // Windows elsewhere must also be noted now, because closing a full screen window switches
+        // desktops, and the window that is closing could then be mistaken for one of them.
+        let windowsElsewhere = DesktopWindows.onOtherDesktops(ofProcess: processIdentifier)
+        scheduleCheck(
+            of: window, in: application, name: name, windowsElsewhere: windowsElsewhere,
+            deadline: Date() + Self.maximumWait
+        )
     }
 
     // Checks the window after a short delay, repeating until it closes or the deadline passes.
     private func scheduleCheck(
-        of closingWindow: AXUIElement, in application: NSRunningApplication, name: String, deadline: Date
+        of closingWindow: AXUIElement, in application: NSRunningApplication, name: String,
+        windowsElsewhere: Set<Int>, deadline: Date
     ) {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.checkInterval) { [weak self] in
             guard let self, !application.isTerminated, Date() < deadline,
                   let windows = AXUIElement.windows(ofProcess: application.processIdentifier) else { return }
             let otherWindows = windows.filter { !CFEqual($0, closingWindow) && $0.isStandardWindow }
+            let remainingElsewhere = windowsElsewhere.isEmpty ? [] : windowsElsewhere.intersection(
+                DesktopWindows.onAllDesktops(ofProcess: application.processIdentifier)
+            )
             let decision = CloseDecision.make(
                 closingWindowIsOpen: windows.contains { CFEqual($0, closingWindow) },
-                otherWindowCount: otherWindows.count
+                otherWindowCount: otherWindows.count + remainingElsewhere.count
             )
             switch decision {
             case .wait:
-                self.scheduleCheck(of: closingWindow, in: application, name: name, deadline: deadline)
+                self.scheduleCheck(
+                    of: closingWindow, in: application, name: name, windowsElsewhere: windowsElsewhere,
+                    deadline: deadline
+                )
             case .keepRunning:
                 self.logger.notice("\(name, privacy: .public) still has windows open")
             case .quit:

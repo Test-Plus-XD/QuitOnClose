@@ -8,7 +8,7 @@ APPLICATION := $(HOME)/Applications/$(NAME).app
 AGENT := $(HOME)/Library/LaunchAgents/$(LABEL).plist
 SETTINGS := $(HOME)/Library/Application Support/$(NAME)
 DOMAIN := gui/$(shell id -u)
-SHARED_SOURCES := Sources/ExclusionList.swift Sources/CloseDecision.swift Sources/TabSearch.swift Sources/FullScreenHistory.swift
+SHARED_SOURCES := Sources/ExclusionList.swift Sources/CloseDecision.swift Sources/TabSearch.swift Sources/FullScreenHistory.swift Sources/DesktopWindows.swift
 SWIFT_FLAGS := -swift-version 5 -target $(shell uname -m)-apple-macosx13.0
 # Signs with the first Apple Development certificate, which keeps Accessibility permission between
 # builds. Falls back to "-", a local signature that macOS treats as a new application every time.
@@ -25,7 +25,7 @@ build:
 	cp Resources/exclusions.txt "$(BUNDLE)/Contents/Resources/exclusions.txt"
 	codesign --force --sign "$(SIGNING_IDENTITY)" "$(BUNDLE)"
 
-# Compiles and runs the checks for the exclusion list, the tab search, the quit decision and full screen.
+# Compiles and runs the checks for the exclusion list, the tab search, the quit decision, full screen and desktops.
 test:
 	mkdir -p build
 	swiftc $(SWIFT_FLAGS) $(SHARED_SOURCES) Tests/main.swift -o build/tests
