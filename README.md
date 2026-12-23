@@ -46,4 +46,6 @@ To see what it has been doing:
 /usr/bin/log show --last 10m --predicate 'subsystem == "local.quit-on-close"'
 ```
 
-The default build is signed locally, so macOS asks for Accessibility permission again after each rebuild. To avoid that, sign with your own certificate: `make install SIGNING_IDENTITY="Certificate Name"`.
+The build is signed with your Apple Development certificate if you have one, so Accessibility permission carries over between rebuilds. Without one it is signed locally, and macOS asks for permission again after each rebuild. To use a different certificate: `make install SIGNING_IDENTITY="Certificate Name"`.
+
+If closing windows does nothing, check that **QuitOnClose** is turned on under Accessibility. The log shows `Monitoring started` once it has permission.

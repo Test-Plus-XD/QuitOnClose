@@ -10,8 +10,9 @@ SETTINGS := $(HOME)/Library/Application Support/$(NAME)
 DOMAIN := gui/$(shell id -u)
 SHARED_SOURCES := Sources/ExclusionList.swift Sources/CloseDecision.swift Sources/TabSearch.swift
 SWIFT_FLAGS := -swift-version 5 -target $(shell uname -m)-apple-macosx13.0
-# Use "-" for a local signature, or pass a certificate name to keep Accessibility permission between builds.
-SIGNING_IDENTITY ?= -
+# Signs with the first Apple Development certificate, which keeps Accessibility permission between
+# builds. Falls back to "-", a local signature that macOS treats as a new application every time.
+SIGNING_IDENTITY ?= $(or $(shell security find-identity -v -p codesigning | awk '/Apple Development/ {print $$2; exit}'),-)
 
 .PHONY: build test install uninstall clean
 
@@ -31,12 +32,16 @@ test:
 	./build/tests
 
 # Installs and starts the application, keeping any exclusion list that already exists.
-# A locally signed build invalidates the previous Accessibility entry, so that entry is reset.
+# Accessibility permission is tied to the signature of the installed copy. If the new build does not
+# match it, the old entry can never work again, so it is reset and macOS asks for permission afresh.
 install: build
 	-launchctl bootout $(DOMAIN)/$(LABEL) 2>/dev/null
 	-pkill -x $(NAME)
 	sleep 1
-	test "$(SIGNING_IDENTITY)" != "-" || tccutil reset Accessibility $(LABEL)
+	requirement=$$(codesign -d -r- "$(APPLICATION)" 2>/dev/null | sed -n 's/^designated => //p'); \
+	if test -z "$$requirement" || ! codesign --verify -R="$$requirement" "$(BUNDLE)" 2>/dev/null; then \
+		tccutil reset Accessibility $(LABEL); \
+	fi
 	mkdir -p "$(HOME)/Applications" "$(HOME)/Library/LaunchAgents" "$(SETTINGS)"
 	rm -rf "$(APPLICATION)"
 	ditto "$(BUNDLE)" "$(APPLICATION)"
