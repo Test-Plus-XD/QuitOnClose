@@ -8,7 +8,7 @@ APPLICATION := $(HOME)/Applications/$(NAME).app
 AGENT := $(HOME)/Library/LaunchAgents/$(LABEL).plist
 SETTINGS := $(HOME)/Library/Application Support/$(NAME)
 DOMAIN := gui/$(shell id -u)
-SHARED_SOURCES := Sources/ExclusionList.swift Sources/CloseDecision.swift
+SHARED_SOURCES := Sources/ExclusionList.swift Sources/CloseDecision.swift Sources/TabSearch.swift
 SWIFT_FLAGS := -swift-version 5 -target $(shell uname -m)-apple-macosx13.0
 # Use "-" for a local signature, or pass a certificate name to keep Accessibility permission between builds.
 SIGNING_IDENTITY ?= -
@@ -24,15 +24,19 @@ build:
 	cp Resources/exclusions.txt "$(BUNDLE)/Contents/Resources/exclusions.txt"
 	codesign --force --sign "$(SIGNING_IDENTITY)" "$(BUNDLE)"
 
-# Compiles and runs the checks for the exclusion list and the quit decision.
+# Compiles and runs the checks for the exclusion list, the tab search and the quit decision.
 test:
 	mkdir -p build
 	swiftc $(SWIFT_FLAGS) $(SHARED_SOURCES) Tests/main.swift -o build/tests
 	./build/tests
 
 # Installs and starts the application, keeping any exclusion list that already exists.
+# A locally signed build invalidates the previous Accessibility entry, so that entry is reset.
 install: build
-	-launchctl bootout $(DOMAIN)/$(LABEL) 2>/dev/null && sleep 1
+	-launchctl bootout $(DOMAIN)/$(LABEL) 2>/dev/null
+	-pkill -x $(NAME)
+	sleep 1
+	test "$(SIGNING_IDENTITY)" != "-" || tccutil reset Accessibility $(LABEL)
 	mkdir -p "$(HOME)/Applications" "$(HOME)/Library/LaunchAgents" "$(SETTINGS)"
 	rm -rf "$(APPLICATION)"
 	ditto "$(BUNDLE)" "$(APPLICATION)"

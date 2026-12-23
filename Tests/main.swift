@@ -48,6 +48,38 @@ check(CloseDecision.make(closingWindowIsOpen: true, otherWindowCount: 0) == .wai
 check(CloseDecision.make(closingWindowIsOpen: false, otherWindowCount: 1) == .keepRunning, "Other windows keep it running")
 check(CloseDecision.make(closingWindowIsOpen: false, otherWindowCount: 0) == .quit, "Closing the last window quits")
 
+// Represents a control in a simulated window.
+final class Control {
+    let role: String
+    let subrole: String?
+    let children: [Control]
+
+    // Creates a control with optional details, so that each layout below stays short.
+    init(_ role: String, subrole: String? = nil, children: [Control] = []) {
+        self.role = role
+        self.subrole = subrole
+        self.children = children
+    }
+}
+
+// Creates a tab strip in the arrangement that Chrome reports.
+func makeTabStrip(tabCount: Int) -> Control {
+    Control("AXTabGroup", children: (0..<tabCount).map { _ in Control("AXRadioButton", subrole: "AXTabButton") })
+}
+
+// Runs the tab search on a window that contains the given controls.
+func hasMultipleTabs(_ controls: [Control]) -> Bool {
+    TabSearch.hasMultipleTabs(in: Control("AXWindow", children: controls)) { control in
+        ElementDetails(role: control.role, subrole: control.subrole, children: control.children)
+    }
+}
+
+let webPage = Control("AXWebArea", children: [makeTabStrip(tabCount: 5)])
+check(!hasMultipleTabs([]), "Window without tabs is recognised")
+check(!hasMultipleTabs([makeTabStrip(tabCount: 1)]), "Single tab does not keep the application running")
+check(hasMultipleTabs([Control("AXGroup", children: [makeTabStrip(tabCount: 2)])]), "Two nested tabs are recognised")
+check(!hasMultipleTabs([makeTabStrip(tabCount: 1), webPage]), "Tabs inside a web page are ignored")
+
 // Verify the shipped list against the real Grammarly bundles when they are installed.
 let shippedList = ExclusionList.load(from: [URL(filePath: "Resources/exclusions.txt")])
 let grammarly = URL(filePath: "/Applications/Grammarly Desktop.app")

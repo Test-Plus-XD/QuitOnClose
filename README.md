@@ -27,6 +27,7 @@ Helper apps stored inside an excluded app are excluded too. Finder is always exc
 ## Behaviour
 
 - Only the red button counts. Closing a window with ⌘W never quits the app.
+- An app quits only when one window with a single tab is left. If that window has several tabs, the app keeps running, although the window and its tabs still close.
 - The app quits only after the window has really closed, so cancelling a save prompt keeps it running.
 - If the window is still open after 60 seconds, the click is ignored.
 - Windows on another desktop or in full screen may not be counted, because macOS does not always report them.

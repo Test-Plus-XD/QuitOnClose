@@ -5,6 +5,7 @@ import os
 /// Click flow: a global mouse monitor finds the control under each left click. If it is an
 /// enabled red button of an application that is not excluded, the window is watched until
 /// it closes, and the application is then asked to quit if no standard windows remain.
+/// A window with several tabs never causes its application to quit.
 /// Nothing runs between clicks, so the idle cost is close to zero.
 
 // Watches for red button presses and quits applications whose last window has closed.
@@ -61,6 +62,11 @@ final class CloseButtonMonitor {
             logger.notice("\(name, privacy: .public) is excluded and was left running")
             return
         }
+        // Tabs must be read now, because they disappear along with the window.
+        if hasMultipleTabs(window) {
+            logger.notice("\(name, privacy: .public) had several tabs open and was left running")
+            return
+        }
         scheduleCheck(of: window, in: application, name: name, deadline: Date() + Self.maximumWait)
     }
 
@@ -90,6 +96,31 @@ final class CloseButtonMonitor {
                 self.logger.notice("Asked \(name, privacy: .public) to quit: \(requested)")
             }
         }
+    }
+
+    // Reports whether the window holds more than one tab.
+    // Settings windows also use tabs for their pages, but they normally have a disabled zoom
+    // button, so that is used to leave them out.
+    private func hasMultipleTabs(_ window: AXUIElement) -> Bool {
+        if let value = attribute(kAXZoomButtonAttribute, of: window),
+           CFGetTypeID(value) == AXUIElementGetTypeID(),
+           attribute(kAXEnabledAttribute, of: value as! AXUIElement) as? Bool == false {
+            return false
+        }
+        return TabSearch.hasMultipleTabs(in: window, details: details)
+    }
+
+    // Reads an element's role, subrole and children in one request, which keeps the search quick.
+    private func details(of element: AXUIElement) -> ElementDetails<AXUIElement>? {
+        let names = [kAXRoleAttribute, kAXSubroleAttribute, kAXChildrenAttribute] as CFArray
+        var values: CFArray?
+        guard AXUIElementCopyMultipleAttributeValues(element, names, [], &values) == .success,
+              let results = values as? [AnyObject], results.count == 3 else { return nil }
+        return ElementDetails(
+            role: results[0] as? String,
+            subrole: results[1] as? String,
+            children: results[2] as? [AXUIElement] ?? []
+        )
     }
 
     // Lists the application's windows, or returns nil if they cannot be read.
