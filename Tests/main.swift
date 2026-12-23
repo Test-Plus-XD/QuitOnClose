@@ -80,6 +80,29 @@ check(!hasMultipleTabs([makeTabStrip(tabCount: 1)]), "Single tab does not keep t
 check(hasMultipleTabs([Control("AXGroup", children: [makeTabStrip(tabCount: 2)])]), "Two nested tabs are recognised")
 check(!hasMultipleTabs([makeTabStrip(tabCount: 1), webPage]), "Tabs inside a web page are ignored")
 
+let suiteName = "QuitOnCloseTests-\(UUID().uuidString)"
+let temporaryDefaults = UserDefaults(suiteName: suiteName)!
+let history = FullScreenHistory(defaults: temporaryDefaults)
+check(!history.contains("test.editor"), "Unknown application does not open in full screen")
+check(history.record(isFullScreen: true, for: "test.editor"), "Entering full screen is saved")
+check(!history.record(isFullScreen: true, for: "test.editor"), "Unchanged state is not saved again")
+check(FullScreenHistory(defaults: temporaryDefaults).contains("test.editor"), "Saved state is read back")
+history.record(isFullScreen: true, for: "test.other")
+history.record(isFullScreen: false, for: "test.editor")
+check(!history.contains("test.editor") && history.contains("test.other"), "Leaving full screen affects one application")
+temporaryDefaults.removePersistentDomain(forName: suiteName)
+
+check(FullScreenChange.make(isFullScreen: true, windowExists: true, isListed: false) == .none, "Full screen window on another space is unchanged")
+check(FullScreenChange.make(isFullScreen: nil, windowExists: true, isListed: false) == .none, "Unresponsive window is unchanged")
+check(FullScreenChange.make(isFullScreen: false, windowExists: true, isListed: true) == .left, "Leaving full screen is recognised")
+check(FullScreenChange.make(isFullScreen: nil, windowExists: false, isListed: false) == .closed, "Closing a window is not leaving full screen")
+check(FullScreenChange.make(isFullScreen: false, windowExists: true, isListed: false) == .closed, "Hidden closed window is not leaving full screen")
+
+check(RestoreDecision.make(isAnyWindowFullScreen: true, isActive: true, sightings: 3) == .finish, "Application that restores itself is left alone")
+check(RestoreDecision.make(isAnyWindowFullScreen: false, isActive: true, sightings: 2) == .wait, "New window is given time to settle")
+check(RestoreDecision.make(isAnyWindowFullScreen: false, isActive: false, sightings: 9) == .wait, "Application in the background is not restored")
+check(RestoreDecision.make(isAnyWindowFullScreen: false, isActive: true, sightings: 3) == .restore, "Settled window in front is restored")
+
 // Verify the shipped list against the real Grammarly bundles when they are installed.
 let shippedList = ExclusionList.load(from: [URL(filePath: "Resources/exclusions.txt")])
 let grammarly = URL(filePath: "/Applications/Grammarly Desktop.app")

@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 
 /// Startup flow: launchd opens the application at login, the delegate waits for Accessibility
-/// permission, and the monitor then runs until logout. There is no window, Dock icon or menu.
+/// permission, and the monitors then run until logout. There is no window, Dock icon or menu.
 /// A second copy exits at once, so each click is only ever handled by one process.
 
 let settingsFolder = FileManager.default.homeDirectoryForCurrentUser
@@ -17,10 +17,11 @@ func claimSingleInstance() -> Bool {
     return descriptor < 0 || flock(descriptor, LOCK_EX | LOCK_NB) == 0
 }
 
-// Waits for Accessibility permission and then starts the red button monitor.
+// Waits for Accessibility permission and then starts the red button and full screen monitors.
 final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private static let permissionCheckInterval: TimeInterval = 2
-    private let monitor = CloseButtonMonitor {
+    private let fullScreenMonitor = FullScreenMonitor()
+    private let closeButtonMonitor = CloseButtonMonitor {
         ExclusionList.load(from: ApplicationDelegate.exclusionFileLocations)
     }
 
@@ -35,10 +36,16 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let promptOption = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         if AXIsProcessTrustedWithOptions([promptOption: true] as CFDictionary) {
-            monitor.start()
+            startMonitors()
         } else {
             waitForPermission()
         }
+    }
+
+    // Begins the work that needs Accessibility permission.
+    private func startMonitors() {
+        closeButtonMonitor.start()
+        fullScreenMonitor.start()
     }
 
     // Rechecks permission quietly, so that no restart is needed once the user grants it.
@@ -46,7 +53,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         Timer.scheduledTimer(withTimeInterval: Self.permissionCheckInterval, repeats: true) { [weak self] timer in
             guard AXIsProcessTrusted() else { return }
             timer.invalidate()
-            self?.monitor.start()
+            self?.startMonitors()
         }
     }
 }

@@ -1,6 +1,6 @@
 # QuitOnClose
 
-A small macOS background app that quits an application when you close its last window with the red button. It replaces RedQuits and adds an exclusion list that works. Grammarly Desktop is excluded by default.
+A small macOS background app that quits an application when you close its last window with the red button. It replaces RedQuits and adds an exclusion list that works. Grammarly Desktop is excluded by default. It also reopens apps in full screen if that is how you last used them.
 
 ## Install
 
@@ -31,6 +31,15 @@ Helper apps stored inside an excluded app are excluded too. Finder is always exc
 - The app quits only after the window has really closed, so cancelling a save prompt keeps it running.
 - If the window is still open after 60 seconds, the click is ignored.
 - Windows on another desktop or in full screen may not be counted, because macOS does not always report them.
+
+## Full screen
+
+If an app was in full screen when it quit, it opens in full screen next time. This works however the app was quit, and needs no setup.
+
+- To stop it for an app, take the app out of full screen before you quit it. Closing a full screen window does not count.
+- Only full screen is remembered, not the size or position of ordinary windows.
+- One window is restored, within a minute of opening and only while the app is in front.
+- Apps that restore full screen themselves are left alone.
 
 ## Other commands
 

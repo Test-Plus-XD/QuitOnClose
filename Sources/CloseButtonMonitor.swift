@@ -44,9 +44,9 @@ final class CloseButtonMonitor {
             systemElement, Float(location.x), Float(location.y), &clickedElement
         ) == .success,
             let button = clickedElement,
-            attribute(kAXSubroleAttribute, of: button) as? String == kAXCloseButtonSubrole,
-            attribute(kAXEnabledAttribute, of: button) as? Bool != false,
-            let window = window(containing: button) else { return }
+            button.attribute(kAXSubroleAttribute) as? String == kAXCloseButtonSubrole,
+            button.attribute(kAXEnabledAttribute) as? Bool != false,
+            let window = button.element(kAXWindowAttribute) else { return }
 
         var processIdentifier: pid_t = 0
         guard AXUIElementGetPid(button, &processIdentifier) == .success,
@@ -76,11 +76,8 @@ final class CloseButtonMonitor {
     ) {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.checkInterval) { [weak self] in
             guard let self, !application.isTerminated, Date() < deadline,
-                  let windows = self.windows(of: application) else { return }
-            let otherWindows = windows.filter { window in
-                !CFEqual(window, closingWindow)
-                    && self.attribute(kAXSubroleAttribute, of: window) as? String == kAXStandardWindowSubrole
-            }
+                  let windows = AXUIElement.windows(ofProcess: application.processIdentifier) else { return }
+            let otherWindows = windows.filter { !CFEqual($0, closingWindow) && $0.isStandardWindow }
             let decision = CloseDecision.make(
                 closingWindowIsOpen: windows.contains { CFEqual($0, closingWindow) },
                 otherWindowCount: otherWindows.count
@@ -102,9 +99,7 @@ final class CloseButtonMonitor {
     // Settings windows also use tabs for their pages, but they normally have a disabled zoom
     // button, so that is used to leave them out.
     private func hasMultipleTabs(_ window: AXUIElement) -> Bool {
-        if let value = attribute(kAXZoomButtonAttribute, of: window),
-           CFGetTypeID(value) == AXUIElementGetTypeID(),
-           attribute(kAXEnabledAttribute, of: value as! AXUIElement) as? Bool == false {
+        if window.element(kAXZoomButtonAttribute)?.attribute(kAXEnabledAttribute) as? Bool == false {
             return false
         }
         return TabSearch.hasMultipleTabs(in: window, details: details)
@@ -121,26 +116,5 @@ final class CloseButtonMonitor {
             subrole: results[1] as? String,
             children: results[2] as? [AXUIElement] ?? []
         )
-    }
-
-    // Lists the application's windows, or returns nil if they cannot be read.
-    // Failure is kept distinct from an empty list, which would cause the application to quit.
-    private func windows(of application: NSRunningApplication) -> [AXUIElement]? {
-        let element = AXUIElementCreateApplication(application.processIdentifier)
-        return attribute(kAXWindowsAttribute, of: element) as? [AXUIElement]
-    }
-
-    // Finds the window that holds the given control.
-    private func window(containing element: AXUIElement) -> AXUIElement? {
-        guard let value = attribute(kAXWindowAttribute, of: element),
-              CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
-        return (value as! AXUIElement)
-    }
-
-    // Reads one Accessibility attribute, returning nil when it is missing or unavailable.
-    private func attribute(_ name: String, of element: AXUIElement) -> CFTypeRef? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
-        return value
     }
 }
